@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>フォームライブ v1.1</title>
+<title>フォームライブ v1.2</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -56,7 +56,8 @@
   #sraw { font-size: 11px; color: #6F797E; margin-top: 4px; font-family: Menlo, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
   #angles td { padding: 3px 0; }
-  #angles td:last-child { text-align: right; font-weight: bold; }
+  #angles td + td { text-align: right; font-weight: bold; width: 64px; }
+  #angles tr.hd td { font-size: 11px; color: #8A9499; font-weight: normal; }
   .num { display: inline-block; width: 18px; height: 18px; border-radius: 50%; background: #3AABA8; color: #fff; font-size: 11px; text-align: center; line-height: 18px; margin-right: 6px; }
   .grow { flex: 1; min-height: 0; overflow: auto; }
   #repTable th { font-size: 11px; color: #8A9499; font-weight: normal; text-align: right; padding: 2px 0; }
@@ -79,7 +80,7 @@
 </head>
 <body>
 <header>
-  <div class="title">フォームライブ<span>v1.1</span></div>
+  <div class="title">フォームライブ<span>v1.2</span></div>
   <label>種目
     <select id="ex">
       <option value="curl">ダンベルアームカール</option>
@@ -119,7 +120,7 @@
       <div id="sraw"></div>
     </div>
     <div class="block">
-      <div class="lab">関節の角度（カメラ）　<span id="side"></span></div>
+      <div class="lab">関節の角度（カメラ・本人から見た左右）<br><span id="side"></span></div>
       <table id="angles"></table>
     </div>
     <div class="block grow">
@@ -164,7 +165,7 @@ const msg = $("msg"), coach = $("coach");
 let landmarker = null, stream = null, running = false, lastVideoTime = -1;
 let exKey = "curl";
 let sm = {};               // 角度のなめらか化
-let trail = [];            // 手首の軌道
+let trail = { L: [], R: [] }; // 手首の軌道
 const buf = [];            // グラフ用 {t, a, s}
 const stamps = [];         // 回数のスタンプ {t, n}
 let rep = resetRep();
@@ -324,14 +325,13 @@ function drawFrame(lm, now) {
   if (lm) {
     const pts = lm.map((p) => ({ x: (mirror ? 1 - p.x : p.x) * W, y: p.y * H, v: p.visibility ?? 1 }));
     const S = pickSide(lm);
-    const sideIdx = new Set([S.sh, S.el, S.wr, S.hip, S.kn, S.an, S.heel, S.toe]);
+    const sKey = S === SIDE.L ? "L" : "R";
+    const g = (i) => pts[i];
 
-    // 骨格の線
+    // 骨格の線（左右とも）
+    ctx.strokeStyle = "#3AABA8"; ctx.lineWidth = 5; ctx.lineCap = "round";
     for (const [i, j] of LINKS) {
       if (pts[i].v < 0.5 || pts[j].v < 0.5) continue;
-      const main = sideIdx.has(i) && sideIdx.has(j);
-      ctx.strokeStyle = main ? "#3AABA8" : "rgba(237,239,240,0.35)";
-      ctx.lineWidth = main ? 5 : 2;
       ctx.beginPath(); ctx.moveTo(pts[i].x, pts[i].y); ctx.lineTo(pts[j].x, pts[j].y); ctx.stroke();
     }
 
@@ -344,45 +344,56 @@ function drawFrame(lm, now) {
       ctx.fillText("足の中央", fx + 8, H - 14);
     }
 
-    // 手首の軌道
-    if (pts[S.wr].v > 0.5) { trail.push({ x: pts[S.wr].x, y: pts[S.wr].y }); if (trail.length > 70) trail.shift(); }
-    trail.forEach((p, k) => {
-      ctx.fillStyle = `rgba(232,138,10,${0.15 + 0.85 * k / trail.length})`;
-      ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill();
-    });
+    // 手首の軌道（左右とも）
+    for (const k of ["L", "R"]) {
+      const w = pts[SIDE[k].wr];
+      if (w.v > 0.5) { trail[k].push({ x: w.x, y: w.y }); if (trail[k].length > 70) trail[k].shift(); }
+      trail[k].forEach((p, n) => {
+        ctx.fillStyle = `rgba(232,138,10,${0.15 + 0.85 * n / trail[k].length})`;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill();
+      });
+    }
 
-    // 角度
-    const g = (i) => pts[i];
-    const elbow = smooth("elbow", angleAt(g(S.sh), g(S.el), g(S.wr)));
-    const shoulder = smooth("shoulder", angleAt(g(S.hip), g(S.sh), g(S.el)));
-    const hip = smooth("hip", angleAt(g(S.sh), g(S.hip), g(S.kn)));
-    const knee = smooth("knee", angleAt(g(S.hip), g(S.kn), g(S.an)));
-    const lean = smooth("lean", Math.abs(Math.atan2(g(S.sh).x - g(S.hip).x, g(S.hip).y - g(S.sh).y) * 180 / Math.PI));
+    // 角度（左右とも）
+    const A = { L: {}, R: {} };
+    for (const k of ["L", "R"]) {
+      const T = SIDE[k];
+      A[k].elbow = smooth("elbow" + k, angleAt(g(T.sh), g(T.el), g(T.wr)));
+      A[k].shoulder = smooth("shoulder" + k, angleAt(g(T.hip), g(T.sh), g(T.el)));
+      A[k].hip = smooth("hip" + k, angleAt(g(T.sh), g(T.hip), g(T.kn)));
+      A[k].knee = smooth("knee" + k, angleAt(g(T.hip), g(T.kn), g(T.an)));
+    }
+    const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    const msh = mid(g(11), g(12)), mhip = mid(g(23), g(24));
+    const lean = smooth("lean", Math.abs(Math.atan2(msh.x - mhip.x, mhip.y - msh.y) * 180 / Math.PI));
 
-    const marks = [
-      { n: 1, name: "肘", v: elbow, at: g(S.el) },
-      { n: 2, name: "肩（腕の上げ）", v: shoulder, at: g(S.sh) },
-      { n: 3, name: "股関節", v: hip, at: g(S.hip) },
-      { n: 4, name: "膝", v: knee, at: g(S.kn) },
+    const JOINTS = [
+      { n: 1, name: "肘", key: "elbow", at: "el" },
+      { n: 2, name: "肩（腕の上げ）", key: "shoulder", at: "sh" },
+      { n: 3, name: "股関節", key: "hip", at: "hip" },
+      { n: 4, name: "膝", key: "kn", key2: "knee", at: "kn" },
     ];
     ctx.font = "bold 15px Meiryo, sans-serif";
-    for (const m of marks) {
-      if (m.v == null || m.at.v < 0.5) continue;
-      ctx.fillStyle = "#3AABA8"; ctx.beginPath(); ctx.arc(m.at.x, m.at.y, 13, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(String(m.n), m.at.x, m.at.y + 1);
-      ctx.textAlign = "left";
-      const label = `${m.v.toFixed(0)}°`;
-      const tx = m.at.x + 20, ty = m.at.y;
-      ctx.fillStyle = "rgba(14,17,19,0.75)"; ctx.fillRect(tx - 4, ty - 13, ctx.measureText(label).width + 8, 26);
-      ctx.fillStyle = "#fff"; ctx.fillText(label, tx, ty + 1);
+    for (const k of ["L", "R"]) {
+      for (const J of JOINTS) {
+        const v = A[k][J.key2 || J.key], at = g(SIDE[k][J.at]);
+        if (v == null || at.v < 0.5) continue;
+        ctx.fillStyle = "#3AABA8"; ctx.beginPath(); ctx.arc(at.x, at.y, 13, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(String(J.n), at.x, at.y + 1);
+        ctx.textAlign = "left";
+        const label = `${v.toFixed(0)}°`, lw = ctx.measureText(label).width;
+        const tx = at.x < msh.x ? at.x - 20 - lw : at.x + 20, ty = at.y;   // 体の外側に数字を出す
+        ctx.fillStyle = "rgba(14,17,19,0.75)"; ctx.fillRect(tx - 4, ty - 13, lw + 8, 26);
+        ctx.fillStyle = "#fff"; ctx.fillText(label, tx, ty + 1);
+      }
     }
     ctx.textBaseline = "alphabetic";
 
-    marks.forEach(m => angleRows.push(m));
-    angleRows.push({ n: 5, name: "体幹の傾き（縦から）", v: lean });
-    $("side").textContent = `（${S.name}で計測）`;
-    mainAngle = EX[exKey].joint === "elbow" ? elbow : knee;
+    JOINTS.forEach(J => angleRows.push({ n: J.n, name: J.name, L: A.L[J.key2 || J.key], R: A.R[J.key2 || J.key] }));
+    angleRows.push({ n: 5, name: "体幹の傾き（縦から）", one: lean });
+    $("side").textContent = `（回数は${S.name}で数えます）`;
+    mainAngle = A[sKey][EX[exKey].joint];
   }
 
   renderAngles(angleRows);
@@ -390,13 +401,16 @@ function drawFrame(lm, now) {
 }
 
 let lastPanel = 0;
+const deg = (v) => v == null ? "—" : v.toFixed(0) + "°";
 function renderAngles(rows) {
   const now = performance.now();
   if (now - lastPanel < 100) return;
   lastPanel = now;
   $("angles").innerHTML = rows.length
-    ? rows.map(r => `<tr><td><span class="num">${r.n}</span>${r.name}</td><td>${r.v == null ? "—" : r.v.toFixed(0) + "°"}</td></tr>`).join("")
-    : `<tr><td>体が映っていません</td><td></td></tr>`;
+    ? `<tr class="hd"><td></td><td>左</td><td>右</td></tr>` + rows.map(r => r.one !== undefined
+        ? `<tr><td><span class="num">${r.n}</span>${r.name}</td><td colspan="2">${deg(r.one)}</td></tr>`
+        : `<tr><td><span class="num">${r.n}</span>${r.name}</td><td>${deg(r.L)}</td><td>${deg(r.R)}</td></tr>`).join("")
+    : `<tr><td>体が映っていません</td><td></td><td></td></tr>`;
   $("sval").textContent = sensor.v == null ? "—" : fmt(sensor.v);
   const fresh = sensor.v != null && now - sensor.t < 1500;
   $("sstate").textContent = sensor.src ? (fresh ? sensor.src : sensor.src + "（値が来ていません）") : "未接続";
@@ -477,7 +491,7 @@ function loop() {
       const sNow = sensor.v != null && now - sensor.t < 1500 ? sensor.v : null;
       buf.push({ t: now, a, s: sNow });
       if (recording) recRows.push([new Date().toISOString(), (now / 1000).toFixed(3), a == null ? "" : a.toFixed(1),
-        sm.elbow?.toFixed(1) ?? "", sm.shoulder?.toFixed(1) ?? "", sm.hip?.toFixed(1) ?? "", sm.knee?.toFixed(1) ?? "", sm.lean?.toFixed(1) ?? "",
+        ...["elbowL", "elbowR", "shoulderL", "shoulderR", "hipL", "hipR", "kneeL", "kneeR", "lean"].map(k => sm[k]?.toFixed(1) ?? ""),
         sNow == null ? "" : sNow, sensor.raw.replace(/,/g, " "), reps.length]);
     }
   }
@@ -543,7 +557,7 @@ function toggleRec() {
   }
   recording = false;
   $("btnRec").classList.remove("rec"); $("btnRec").textContent = "記録開始";
-  const head = ["時刻", "経過秒", EX[exKey].label, "肘", "肩", "股関節", "膝", "体幹の傾き", "センサーの値", "受信した行", "回数"];
+  const head = ["時刻", "経過秒", EX[exKey].label, "肘（左）", "肘（右）", "肩（左）", "肩（右）", "股関節（左）", "股関節（右）", "膝（左）", "膝（右）", "体幹の傾き", "センサーの値", "受信した行", "回数"];
   const repHead = ["回", "可動域(度)", "上げ(秒)", "下ろし(秒)", "センサー変化"];
   const lines = [`種目,${EX[exKey].name}`, "", head.join(","), ...recRows.map(r => r.join(",")), "", repHead.join(","),
     ...reps.map(r => [r.n, r.rom.toFixed(1), r.lift.toFixed(2), r.lower.toFixed(2), r.sens == null ? "" : r.sens].join(","))];
@@ -556,7 +570,7 @@ function toggleRec() {
 }
 
 function resetCount() {
-  reps = []; stamps.length = 0; rep = resetRep(); trail = [];
+  reps = []; stamps.length = 0; rep = resetRep(); trail = { L: [], R: [] };
   $("reps").textContent = "0"; $("repTable").querySelector("tbody").innerHTML = ""; showCoach("");
 }
 function applyExercise() {
