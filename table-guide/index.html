@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>作業台ガイド v1.0</title>
+<title>作業台ガイド v1.1</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; }
@@ -63,12 +63,12 @@
 </head>
 <body>
 <header>
-  <div class="title">作業台ガイド<span>v1.0</span></div>
+  <div class="title">作業台ガイド<span>v1.1</span></div>
   <label>カメラ <select id="cam"></select></label>
   <button id="btnProj">プロジェクター画面を開く</button>
   <div class="sep"></div>
-  <button id="btnBle">ボード接続（Bluetooth）</button>
-  <button id="btnSer">ボード接続（USB）</button>
+  <button id="btnSer">オレンジボード接続（USB）</button>
+  <button id="btnBle">ブルーボード接続（Bluetooth）</button>
   <span id="boardSt" class="st">ボード：未接続</span>
 </header>
 <main>
@@ -123,7 +123,7 @@
     </div>
 
     <div class="block">
-      <div class="lab"><span>ボードの加速度</span><span id="strokeSt" class="st"></span></div>
+      <div class="lab"><span>ボードの加速度（オレンジボードは左上に加速度センサー）</span><span id="strokeSt" class="st"></span></div>
       <div style="display:flex;align-items:baseline;gap:10px"><div class="big" id="acc">—</div><span class="st">g</span></div>
       <div class="row note" style="margin-top:6px;display:flex;gap:6px;align-items:center">1回と数える揺れ <input type="number" id="thr" step="0.05" min="0.1" max="3" value="0.40"> g 以上</div>
     </div>
@@ -306,7 +306,7 @@ $("btnSer").onclick = async () => {
   try {
     const port = await navigator.serial.requestPort();
     await port.open({ baudRate: 115200 });
-    boardStatus("USB", true); board.src = "USB";
+    boardStatus("オレンジボード（USB）", true); board.src = "USB";
     const dec = new TextDecoderStream(); port.readable.pipeTo(dec.writable);
     const rd = dec.readable.getReader(), feed = lineReader();
     (async () => { try { while (true) { const { value, done } = await rd.read(); if (done) break; feed(value); } } catch (e) {} board.v = null; boardStatus("切れました", false); })();
