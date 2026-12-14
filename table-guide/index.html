@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>作業台ガイド v1.0</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Meiryo", "メイリオ", "Hiragino Sans", sans-serif;
+    background: #15191C; color: #EDEFF0;
+    display: grid; grid-template-rows: auto 1fr; height: 100vh; overflow: hidden;
+  }
+  header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 14px; border-bottom: 1px solid #2C3338; }
+  .title { font-size: 17px; font-weight: bold; margin-right: 8px; }
+  .title span { font-size: 11px; color: #8A9499; margin-left: 4px; font-weight: normal; }
+  header label { font-size: 12px; color: #B9C1C5; display: flex; align-items: center; gap: 6px; }
+  select, button, input {
+    font-family: inherit; font-size: 12px; color: #EDEFF0;
+    background: #2C3338; border: 1px solid #3D464C; border-radius: 4px; padding: 5px 10px;
+  }
+  input[type=number] { width: 64px; padding: 4px 6px; }
+  input[type=text] { width: 100%; }
+  button { cursor: pointer; }
+  button:hover { border-color: #3AABA8; }
+  button.on { background: #3AABA8; border-color: #3AABA8; color: #fff; }
+  button.rec { background: #D8465A; border-color: #D8465A; color: #fff; }
+  button:disabled { opacity: .4; cursor: default; }
+  .sep { width: 1px; height: 22px; background: #2C3338; }
+  .st { font-size: 11px; color: #8A9499; }
+  .st.ok { color: #3AABA8; }
+
+  main { display: grid; grid-template-columns: 1fr 400px; min-height: 0; }
+  #stage { position: relative; background: #0E1113; min-height: 0; overflow: hidden; }
+  #video { position: absolute; left: 0; top: 0; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
+  #cv { width: 100%; height: 100%; display: block; }
+  #msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 16px; color: #B9C1C5; text-align: center; line-height: 1.8; pointer-events: none; }
+  #guide { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: #E88A0A; color: #fff; font-size: 14px; font-weight: bold; padding: 6px 16px; border-radius: 4px; display: none; white-space: nowrap; }
+
+  aside { border-left: 1px solid #2C3338; padding: 10px 14px 14px; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; }
+  .block { border-top: 1px solid #2C3338; padding-top: 10px; }
+  .block:first-child { border-top: none; padding-top: 0; }
+  .lab { font-size: 11px; color: #8A9499; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  #map { width: 100%; aspect-ratio: 16 / 9; display: block; background: #000; border: 1px solid #2C3338; border-radius: 4px; touch-action: none; }
+  .steps { list-style: none; display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+  .steps li { display: grid; grid-template-columns: 22px 1fr auto; gap: 6px; align-items: center; font-size: 12px; padding: 4px 6px; border: 1px solid #2C3338; border-radius: 4px; cursor: pointer; }
+  .steps li.sel { border-color: #E88A0A; }
+  .steps li.cur { border-color: #3AABA8; }
+  .steps .no { font-weight: bold; color: #E88A0A; text-align: center; }
+  .steps .cond { font-size: 11px; color: #8A9499; white-space: nowrap; }
+  #edit { display: none; margin-top: 8px; padding: 8px; border: 1px solid #3D464C; border-radius: 4px; }
+  #edit .row { display: flex; gap: 8px; align-items: center; margin-top: 6px; font-size: 12px; color: #B9C1C5; flex-wrap: wrap; }
+  .big { font-size: 34px; font-weight: bold; line-height: 1; font-variant-numeric: tabular-nums; }
+  #acc { color: #E88A0A; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+  th { text-align: left; font-weight: normal; color: #8A9499; font-size: 11px; padding: 3px 0; border-bottom: 1px solid #3D464C; }
+  td { padding: 4px 0; border-bottom: 1px solid #2C3338; }
+  th + th, td + td { text-align: right; }
+  .note { font-size: 11px; color: #8A9499; line-height: 1.6; }
+</style>
+</head>
+<body>
+<header>
+  <div class="title">作業台ガイド<span>v1.0</span></div>
+  <label>カメラ <select id="cam"></select></label>
+  <button id="btnProj">プロジェクター画面を開く</button>
+  <div class="sep"></div>
+  <button id="btnBle">ボード接続（Bluetooth）</button>
+  <button id="btnSer">ボード接続（USB）</button>
+  <span id="boardSt" class="st">ボード：未接続</span>
+</header>
+<main>
+  <div id="stage">
+    <video id="video" playsinline muted></video>
+    <canvas id="cv"></canvas>
+    <div id="msg">準備しています…</div>
+    <div id="guide"></div>
+  </div>
+  <aside>
+    <div class="block">
+      <div class="lab"><span>1　映す場所とカメラを合わせる</span><span id="calSt" class="st">未</span></div>
+      <div class="btns">
+        <button id="btnCal">4つの角を合わせる</button>
+        <button id="btnCalClear">やり直す</button>
+      </div>
+      <p class="note" style="margin-top:6px">台に映った ＋ を、左のカメラ画面で 1→4 の順にクリックします。合わせたあとは、台に指先の位置が白い点で映ります。</p>
+    </div>
+
+    <div class="block">
+      <div class="lab"><span>2　手順</span><span><button id="btnEdit">手順を直す</button></span></div>
+      <canvas id="map" width="640" height="360"></canvas>
+      <ul class="steps" id="steps"></ul>
+      <div id="edit">
+        <div class="row" style="margin-top:0">手順 <b id="eNo"></b>　の文</div>
+        <input type="text" id="eText">
+        <div class="row">
+          終わりの合図
+          <select id="eCond">
+            <option value="dwell">指先を丸に置く</option>
+            <option value="board">ボードを動かす回数</option>
+          </select>
+          <input type="number" id="eCount" min="1" max="99" value="10"><span id="eCountU">回</span>
+        </div>
+        <div class="row">丸の大きさ <input type="range" id="eR" min="3" max="20" value="7" style="flex:1"></div>
+        <div class="row">
+          <button id="eUp">↑</button><button id="eDown">↓</button>
+          <button id="eAdd">手順を足す</button><button id="eDel">この手順を消す</button>
+        </div>
+        <p class="note" style="margin-top:6px">丸は上の図でドラッグして動かせます。合わせ済みなら、左のカメラ画面をクリックした所にも動かせます。</p>
+      </div>
+    </div>
+
+    <div class="block">
+      <div class="lab"><span>3　やってみる</span><span id="runSt" class="st"></span></div>
+      <div class="btns">
+        <button id="btnExpert">お手本を記録</button>
+        <button id="btnPractice">練習する</button>
+        <button id="btnStop" disabled>止める</button>
+      </div>
+      <p class="note" style="margin-top:6px">練習では、お手本の手の通り道を台に映します。スペースキーで次の手順へ進めます。</p>
+    </div>
+
+    <div class="block">
+      <div class="lab"><span>ボードの加速度</span><span id="strokeSt" class="st"></span></div>
+      <div style="display:flex;align-items:baseline;gap:10px"><div class="big" id="acc">—</div><span class="st">g</span></div>
+      <div class="row note" style="margin-top:6px;display:flex;gap:6px;align-items:center">1回と数える揺れ <input type="number" id="thr" step="0.05" min="0.1" max="3" value="0.40"> g 以上</div>
+    </div>
+
+    <div class="block">
+      <div class="lab"><span>結果</span><span><button id="btnCsv" disabled>CSVで保存</button></span></div>
+      <table id="res"><thead><tr><th>手順</th><th>お手本</th><th>練習</th></tr></thead><tbody></tbody></table>
+      <div class="row note" style="margin-top:6px;display:flex;gap:6px;align-items:center">映した幅 <input type="number" id="widthCm" min="10" max="500" value="100"> cm（手の移動距離の計算に使う）</div>
+    </div>
+  </aside>
+</main>
+
+<script type="module">
+import { FilesetResolver, HandLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+const $ = (id) => document.getElementById(id);
+const video = $("video"), cv = $("cv"), ctx = cv.getContext("2d"), msg = $("msg"), guideEl = $("guide");
+const mapCv = $("map"), mapCtx = mapCv.getContext("2d");
+
+// ---------- 状態 ----------
+const KEY = "tableGuide.v1";
+const CAL_PTS = [[0.1, 0.1], [0.9, 0.1], [0.9, 0.9], [0.1, 0.9]];   // 台に映す4つの＋（映す画面の割合）
+const DEFAULT_STEPS = [
+  { u: 0.22, v: 0.58, r: 7, text: "板をここに置いて、左手で押さえる", cond: "dwell", count: 1 },
+  { u: 0.80, v: 0.30, r: 6, text: "ノコギリを右手で持つ", cond: "dwell", count: 1 },
+  { u: 0.50, v: 0.58, r: 9, text: "線に沿って10回引く", cond: "board", count: 10 },
+];
+let S = { steps: structuredClone(DEFAULT_STEPS), camPts: [], expert: null, widthCm: 100, thr: 0.4 };
+try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && s.steps) S = Object.assign(S, s); } catch (e) {}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+let H = null;                 // カメラ → 映す画面 の変換
+let mode = "idle";            // idle / calib / edit / run
+let calClicks = [];
+let selStep = -1;
+let landmarker = null, lastVT = -1;
+let hands = [];               // [{tips:[{x,y}], lm}]  カメラ画像の割合
+let finger = null;            // 映す画面の割合 {u,v}
+let projWin = null, projCv = null;
+const board = { v: null, x: 0, y: 0, z: 0, t: 0, strokes: 0, strokeTimes: [], armed: false, src: "" };
+let run = null;               // 実行中の記録
+let practice = null;          // 直近の練習の結果
+let lastLog = [];             // 直近の記録（CSV用）
+let flash = null;
+
+$("widthCm").value = S.widthCm; $("thr").value = S.thr;
+$("widthCm").onchange = () => { S.widthCm = +$("widthCm").value || 100; save(); renderResults(); };
+$("thr").onchange = () => { S.thr = +$("thr").value || 0.4; save(); };
+
+// ---------- 4点からの変換（ホモグラフィー） ----------
+function homography(src, dst) {
+  const A = [], b = [];
+  for (let i = 0; i < 4; i++) {
+    const [x, y] = src[i], [X, Y] = dst[i];
+    A.push([x, y, 1, 0, 0, 0, -x * X, -y * X]); b.push(X);
+    A.push([0, 0, 0, x, y, 1, -x * Y, -y * Y]); b.push(Y);
+  }
+  const n = 8;
+  for (let c = 0; c < n; c++) {
+    let p = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    [A[c], A[p]] = [A[p], A[c]]; [b[c], b[p]] = [b[p], b[c]];
+    if (Math.abs(A[c][c]) < 1e-12) return null;
+    for (let r = 0; r < n; r++) {
+      if (r === c) continue;
+      const f = A[r][c] / A[c][c];
+      for (let k = c; k < n; k++) A[r][k] -= f * A[c][k];
+      b[r] -= f * b[c];
+    }
+  }
+  const h = b.map((v, i) => v / A[i][i]);
+  return [h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], 1];
+}
+function applyH(M, x, y) {
+  const w = M[6] * x + M[7] * y + M[8];
+  return { u: (M[0] * x + M[1] * y + M[2]) / w, v: (M[3] * x + M[4] * y + M[5]) / w };
+}
+function invert3(m) {
+  const [a, b, c, d, e, f, g, h, i] = m;
+  const A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g;
+  const det = a * A + b * B + c * C; if (Math.abs(det) < 1e-12) return null;
+  return [A / det, -(b * i - c * h) / det, (b * f - c * e) / det, B / det, (a * i - c * g) / det, -(a * f - c * d) / det, C / det, -(a * h - b * g) / det, (a * e - b * d) / det];
+}
+function updateH() {
+  H = S.camPts.length === 4 ? homography(S.camPts, CAL_PTS) : null;
+  $("calSt").textContent = H ? "合わせ済み" : "未";
+  $("calSt").className = "st" + (H ? " ok" : "");
+}
+updateH();
+
+// ---------- 手のモデル ----------
+async function initModel() {
+  msg.textContent = "手を見つけるAI（学習済みモデル）を読み込んでいます…";
+  const fs = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+  const opts = (delegate) => ({
+    baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task", delegate },
+    runningMode: "VIDEO", numHands: 2,
+    minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5,
+  });
+  try { landmarker = await HandLandmarker.createFromOptions(fs, opts("GPU")); }
+  catch (e) { landmarker = await HandLandmarker.createFromOptions(fs, opts("CPU")); }
+}
+
+// ---------- カメラ ----------
+async function listCams(selectedId) {
+  const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
+  const sel = $("cam"); sel.innerHTML = "";
+  devs.forEach((d, i) => {
+    const o = document.createElement("option");
+    o.value = d.deviceId; o.textContent = d.label || `カメラ ${i + 1}`;
+    if (d.deviceId === selectedId) o.selected = true;
+    sel.appendChild(o);
+  });
+}
+async function startCam(deviceId) {
+  if (video.srcObject) video.srcObject.getTracks().forEach(t => t.stop());
+  const v = { width: { ideal: 1280 }, height: { ideal: 720 } };
+  if (deviceId) v.deviceId = { exact: deviceId };
+  const st = await navigator.mediaDevices.getUserMedia({ video: v, audio: false });
+  video.srcObject = st; await video.play();
+  const id = st.getVideoTracks()[0].getSettings().deviceId;
+  await listCams(id);
+  try { localStorage.setItem(KEY + ".cam", id); } catch (e) {}
+}
+$("cam").onchange = () => startCam($("cam").value).catch(err => msg.textContent = "カメラを開けませんでした：" + err.message);
+
+// ---------- プロジェクター画面 ----------
+$("btnProj").onclick = () => {
+  if (projWin && !projWin.closed) { projWin.focus(); return; }
+  projWin = window.open("", "tableGuideProj", "popup,width=960,height=540");
+  if (!projWin) { alert("ポップアップが止められました。このページのポップアップを許可してください。"); return; }
+  projWin.document.open();
+  projWin.document.write(`<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><title>作業台ガイド（映す画面）</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}canvas{display:block;width:100%;height:100%}
+#h{position:fixed;left:0;right:0;bottom:16px;text-align:center;color:#888;font:14px Meiryo,sans-serif;cursor:default}</style></head>
+<body><canvas id="c"></canvas><div id="h">この画面をプロジェクターに移して、ダブルクリックで全画面にします</div>
+<script>
+document.addEventListener("dblclick",()=>{ if(!document.fullscreenElement) document.documentElement.requestFullscreen(); else document.exitFullscreen(); });
+document.addEventListener("fullscreenchange",()=>{ document.getElementById("h").style.display = document.fullscreenElement ? "none" : "block"; });
+<\/script></body></html>`);
+  projWin.document.close();
+  projCv = projWin.document.getElementById("c");
+  $("btnProj").textContent = "プロジェクター画面を前に出す";
+};
+
+// ---------- ボード（12/10 と同じプログラム：x,y,z を1行ずつ） ----------
+function onLine(line) {
+  const p = line.trim().split(",").map(Number);
+  if (p.length !== 3 || p.some(n => !isFinite(n))) return;
+  const [x, y, z] = p, m = Math.hypot(x, y, z), now = performance.now() / 1000;
+  Object.assign(board, { x, y, z, v: m, t: now });
+  const dev = Math.abs(m - 1);
+  if (!board.armed && dev > S.thr) {
+    if (!board.strokeTimes.length || now - board.strokeTimes[board.strokeTimes.length - 1] > 0.2) {
+      board.strokes++; board.strokeTimes.push(now);
+      if (board.strokeTimes.length > 500) board.strokeTimes.shift();
+    }
+    board.armed = true;
+  } else if (board.armed && dev < S.thr * 0.5) board.armed = false;
+}
+function lineReader() { let buf = ""; return (txt) => { buf += txt; let i; while ((i = buf.indexOf("\n")) >= 0) { onLine(buf.slice(0, i)); buf = buf.slice(i + 1); } if (buf.length > 200) buf = ""; }; }
+function boardStatus(t, ok) { $("boardSt").textContent = "ボード：" + t; $("boardSt").className = "st" + (ok ? " ok" : ""); }
+
+$("btnBle").onclick = async () => {
+  if (!navigator.bluetooth) { alert("このブラウザはBluetoothでつなげません。パソコンのChromeで開いてください。"); return; }
+  try {
+    const dev = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: "SchooMy" }], optionalServices: ["6e400001-b5b3-f393-e0a9-e50e24dcca9e"] });
+    const server = await dev.gatt.connect();
+    const svc = await server.getPrimaryService("6e400001-b5b3-f393-e0a9-e50e24dcca9e");
+    const ch = await svc.getCharacteristic("6e400003-b5b3-f393-e0a9-e50e24dcca9e");
+    const dec = new TextDecoder(), feed = lineReader();
+    ch.addEventListener("characteristicvaluechanged", (e) => feed(dec.decode(e.target.value)));
+    await ch.startNotifications();
+    board.src = dev.name; boardStatus(dev.name + "（Bluetooth）", true);
+    dev.addEventListener("gattserverdisconnected", () => { board.v = null; boardStatus("切れました", false); });
+  } catch (e) { if (e.name !== "NotFoundError") boardStatus("つなげませんでした（" + e.message + "）", false); }
+};
+$("btnSer").onclick = async () => {
+  if (!navigator.serial) { alert("このブラウザはUSBでつなげません。パソコンのChromeで開いてください。"); return; }
+  try {
+    const port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200 });
+    boardStatus("USB", true); board.src = "USB";
+    const dec = new TextDecoderStream(); port.readable.pipeTo(dec.writable);
+    const rd = dec.readable.getReader(), feed = lineReader();
+    (async () => { try { while (true) { const { value, done } = await rd.read(); if (done) break; feed(value); } } catch (e) {} board.v = null; boardStatus("切れました", false); })();
+  } catch (e) { if (e.name !== "NotFoundError") boardStatus("つなげませんでした（" + e.message + "）", false); }
+};
+
+// ---------- 4つの角を合わせる ----------
+$("btnCal").onclick = () => {
+  if (!projWin || projWin.closed) { alert("先に「プロジェクター画面を開く」で、台に映してください。"); return; }
+  mode = mode === "calib" ? "idle" : "calib"; calClicks = [];
+  refreshButtons();
+};
+$("btnCalClear").onclick = () => { S.camPts = []; save(); updateH(); calClicks = []; mode = "calib"; refreshButtons(); };
+
+// カメラ画面のクリック
+let fit = { x: 0, y: 0, w: 1, h: 1 };
+cv.addEventListener("click", (e) => {
+  const r = cv.getBoundingClientRect(), dpr = cv.width / r.width;
+  const x = ((e.clientX - r.left) * dpr - fit.x) / fit.w, y = ((e.clientY - r.top) * dpr - fit.y) / fit.h;
+  if (x < 0 || x > 1 || y < 0 || y > 1) return;
+  if (mode === "calib") {
+    calClicks.push([x, y]);
+    if (calClicks.length === 4) { S.camPts = calClicks; save(); updateH(); mode = "idle"; calClicks = []; }
+    refreshButtons();
+  } else if (mode === "edit" && selStep >= 0 && H) {
+    const p = applyH(H, x, y);
+    S.steps[selStep].u = clamp(p.u, 0, 1); S.steps[selStep].v = clamp(p.v, 0, 1); save();
+  }
+});
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// ---------- 手順の編集 ----------
+$("btnEdit").onclick = () => { mode = mode === "edit" ? "idle" : "edit"; if (mode === "edit" && selStep < 0) selStep = 0; refreshButtons(); renderSteps(); };
+function renderSteps() {
+  const ul = $("steps"); ul.innerHTML = "";
+  S.steps.forEach((s, i) => {
+    const li = document.createElement("li");
+    if (mode === "edit" && i === selStep) li.className = "sel";
+    if (run && i === run.step) li.className = "cur";
+    li.innerHTML = `<span class="no">${i + 1}</span><span></span><span class="cond">${s.cond === "board" ? "ボード " + s.count + "回" : "指先を置く"}</span>`;
+    li.children[1].textContent = s.text;
+    li.onclick = () => { if (mode !== "run") { mode = "edit"; selStep = i; refreshButtons(); renderSteps(); } };
+    ul.appendChild(li);
+  });
+  const ed = $("edit");
+  if (mode === "edit" && S.steps[selStep]) {
+    const s = S.steps[selStep]; ed.style.display = "block";
+    $("eNo").textContent = selStep + 1; $("eText").value = s.text; $("eCond").value = s.cond;
+    $("eCount").value = s.count; $("eR").value = s.r;
+    $("eCount").style.display = $("eCountU").style.display = s.cond === "board" ? "" : "none";
+  } else ed.style.display = "none";
+}
+$("eText").oninput = () => { S.steps[selStep].text = $("eText").value; save(); renderStepsSoft(); };
+$("eCond").onchange = () => { S.steps[selStep].cond = $("eCond").value; save(); renderSteps(); };
+$("eCount").onchange = () => { S.steps[selStep].count = Math.max(1, +$("eCount").value || 1); save(); renderSteps(); };
+$("eR").oninput = () => { S.steps[selStep].r = +$("eR").value; save(); };
+$("eUp").onclick = () => { if (selStep > 0) { const a = S.steps; [a[selStep - 1], a[selStep]] = [a[selStep], a[selStep - 1]]; selStep--; S.expert = null; save(); renderSteps(); renderResults(); } };
+$("eDown").onclick = () => { const a = S.steps; if (selStep < a.length - 1) { [a[selStep + 1], a[selStep]] = [a[selStep], a[selStep + 1]]; selStep++; S.expert = null; save(); renderSteps(); renderResults(); } };
+$("eAdd").onclick = () => { S.steps.splice(selStep + 1, 0, { u: 0.5, v: 0.5, r: 7, text: "新しい手順", cond: "dwell", count: 1 }); selStep++; S.expert = null; save(); renderSteps(); renderResults(); };
+$("eDel").onclick = () => { if (S.steps.length <= 1) return; S.steps.splice(selStep, 1); selStep = Math.min(selStep, S.steps.length - 1); S.expert = null; save(); renderSteps(); renderResults(); };
+function renderStepsSoft() { const li = $("steps").children[selStep]; if (li) li.children[1].textContent = S.steps[selStep].text; }
+
+// 図の上でドラッグ
+let drag = -1;
+function mapPos(e) { const r = mapCv.getBoundingClientRect(); return { u: clamp((e.clientX - r.left) / r.width, 0, 1), v: clamp((e.clientY - r.top) / r.height, 0, 1) }; }
+mapCv.addEventListener("pointerdown", (e) => {
+  if (mode === "run") return;
+  const p = mapPos(e), A = 16 / 9;
+  let best = -1, bd = 1e9;
+  S.steps.forEach((s, i) => { const d = Math.hypot((s.u - p.u) * A, s.v - p.v); if (d < bd) { bd = d; best = i; } });
+  if (best >= 0 && bd < 0.15) { drag = best; selStep = best; mode = "edit"; mapCv.setPointerCapture(e.pointerId); refreshButtons(); renderSteps(); }
+});
+mapCv.addEventListener("pointermove", (e) => { if (drag >= 0) { const p = mapPos(e); S.steps[drag].u = p.u; S.steps[drag].v = p.v; } });
+mapCv.addEventListener("pointerup", () => { if (drag >= 0) { drag = -1; save(); } });
+
+// ---------- やってみる ----------
+$("btnExpert").onclick = () => startRun("expert");
+$("btnPractice").onclick = () => startRun("practice");
+$("btnStop").onclick = () => stopRun(false);
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.code === "Space" && run) { e.preventDefault(); completeStep(true); }
+  if (e.code === "Escape" && run) stopRun(false);
+});
+function startRun(kind) {
+  if (kind === "practice" && !S.expert) { if (!confirm("お手本の記録がまだありません。お手本なしで練習しますか？")) return; }
+  mode = "run"; selStep = -1;
+  const now = performance.now() / 1000;
+  run = { kind, step: 0, t0: now, stepT0: now, dwell0: null, strokes0: board.strokes, strokeT0: board.strokeTimes.length, path: [], result: [], dist: 0, last: null };
+  lastLog = [];
+  refreshButtons(); renderSteps();
+}
+function completeStep(manual) {
+  const now = performance.now() / 1000, s = S.steps[run.step];
+  const times = board.strokeTimes.slice(run.strokeT0);
+  const iv = times.length > 1 ? (times[times.length - 1] - times[0]) / (times.length - 1) : null;
+  run.result.push({ sec: now - run.stepT0, dist: run.dist, strokes: board.strokes - run.strokes0, interval: iv, manual });
+  flash = { u: s.u, v: s.v, r: s.r, t: now };
+  run.step++; run.stepT0 = now; run.dwell0 = null; run.dist = 0; run.strokes0 = board.strokes; run.strokeT0 = board.strokeTimes.length;
+  if (run.step >= S.steps.length) stopRun(true); else renderSteps();
+}
+function stopRun(done) {
+  if (!run) return;
+  if (done) {
+    const total = run.result.reduce((a, r) => a + r.sec, 0);
+    const rec = { at: new Date().toISOString(), total, steps: run.result, path: run.path };
+    if (run.kind === "expert") S.expert = rec; else practice = rec;
+    save();
+    finished = { kind: run.kind, total, t: performance.now() / 1000 };
+  }
+  run = null; mode = "idle";
+  $("btnCsv").disabled = !lastLog.length;
+  refreshButtons(); renderSteps(); renderResults();
+}
+let finished = null;
+
+function refreshButtons() {
+  $("btnCal").className = mode === "calib" ? "on" : "";
+  $("btnCal").textContent = mode === "calib" ? `＋をクリック（${calClicks.length + 1}/4）` : "4つの角を合わせる";
+  $("btnEdit").className = mode === "edit" ? "on" : "";
+  $("btnExpert").className = run && run.kind === "expert" ? "rec" : "";
+  $("btnPractice").className = run && run.kind === "practice" ? "on" : "";
+  $("btnExpert").disabled = $("btnPractice").disabled = !!run;
+  $("btnStop").disabled = !run;
+  $("runSt").textContent = run ? (run.kind === "expert" ? "お手本を記録中" : "練習中") : (S.expert ? "お手本あり" : "お手本なし");
+  if (mode === "calib") { guideEl.style.display = "block"; guideEl.textContent = `台に映った ＋${calClicks.length + 1} を、この画面でクリック`; }
+  else if (mode === "edit" && H) { guideEl.style.display = "block"; guideEl.textContent = `カメラ画面をクリックすると、手順${selStep + 1} の丸がそこに動きます`; }
+  else guideEl.style.display = "none";
+}
+
+// ---------- 結果 ----------
+function cmPer() { return S.widthCm; }   // 映す画面の幅1 = S.widthCm cm
+function fmt(v, d = 1) { return v == null ? "—" : v.toFixed(d); }
+function renderResults() {
+  const tb = $("res").querySelector("tbody"); tb.innerHTML = "";
+  const e = S.expert, p = practice;
+  const cell = (r) => r ? `${fmt(r.sec)} 秒` + (H ? `<br><span class="st">${fmt(r.dist * cmPer(), 0)} cm</span>` : "") + (r.strokes ? `<br><span class="st">${r.strokes}回${r.interval ? "・" + fmt(r.interval, 2) + "秒ごと" : ""}</span>` : "") : "—";
+  S.steps.forEach((s, i) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td></td><td>${cell(e && e.steps[i])}</td><td>${cell(p && p.steps[i])}</td>`;
+    tr.children[0].textContent = `${i + 1}　${s.text}`;
+    tb.appendChild(tr);
+  });
+  const tr = document.createElement("tr");
+  tr.innerHTML = `<td><b>合計</b></td><td><b>${e ? fmt(e.total) + " 秒" : "—"}</b></td><td><b>${p ? fmt(p.total) + " 秒" : "—"}</b></td>`;
+  tb.appendChild(tr);
+}
+$("btnCsv").onclick = () => {
+  const head = ["経過秒", "記録", "手順", "指先x_cm", "指先y_cm", "加速度x_g", "加速度y_g", "加速度z_g", "大きさ_g", "ボード回数"];
+  const rows = [head.join(",")].concat(lastLog.map(r => r.join(",")));
+  const blob = new Blob(["﻿" + rows.join("\n")], { type: "text/csv" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  const d = new Date(), p2 = (n) => String(n).padStart(2, "0");
+  a.download = `作業台ガイド_${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}.csv`;
+  a.click();
+};
+
+// ---------- 毎フレーム ----------
+function detect() {
+  if (!landmarker || video.readyState < 2 || video.currentTime === lastVT) return;
+  lastVT = video.currentTime;
+  const res = landmarker.detectForVideo(video, performance.now());
+  hands = (res.landmarks || []).map(lm => ({ lm, tip: lm[8] }));
+}
+function pickFinger() {
+  if (!H || !hands.length) { finger = null; return; }
+  const pts = hands.map(h => applyH(H, h.tip.x, h.tip.y)).filter(p => p.u > -0.2 && p.u < 1.2 && p.v > -0.2 && p.v < 1.2);
+  if (!pts.length) { finger = null; return; }
+  // 今の手順の丸にいちばん近い指先を使う
+  let best = pts[0];
+  const tgt = run ? S.steps[run.step] : null;
+  if (tgt) { let bd = 1e9; for (const p of pts) { const d = Math.hypot(p.u - tgt.u, p.v - tgt.v); if (d < bd) { bd = d; best = p; } } }
+  if (finger) { finger.u += (best.u - finger.u) * 0.5; finger.v += (best.v - finger.v) * 0.5; finger.all = pts; }
+  else finger = { u: best.u, v: best.v, all: pts };
+}
+function aspect() { return projCv && projCv.width ? projCv.width / projCv.height : 16 / 9; }
+// 丸の大きさは映す幅に対する割合（r/100）。縦の距離は縦横比で幅の単位に直す
+function inCircle(p, s) { return Math.hypot(p.u - s.u, (p.v - s.v) / aspect()) < s.r / 100; }
+
+function stepRun() {
+  if (!run) return;
+  const now = performance.now() / 1000, s = S.steps[run.step];
+  if (finger) {
+    if (run.last) run.dist += Math.hypot(finger.u - run.last.u, (finger.v - run.last.v) / aspect());
+    run.last = { u: finger.u, v: finger.v };
+    run.path.push([+(now - run.t0).toFixed(2), run.step, +finger.u.toFixed(4), +finger.v.toFixed(4)]);
+  } else run.last = null;
+  const W = S.widthCm, Hc = S.widthCm / aspect();
+  lastLog.push([(now - run.t0).toFixed(2), run.kind === "expert" ? "お手本" : "練習", run.step + 1,
+    finger ? (finger.u * W).toFixed(1) : "", finger ? (finger.v * Hc).toFixed(1) : "",
+    board.v != null ? board.x.toFixed(3) : "", board.v != null ? board.y.toFixed(3) : "", board.v != null ? board.z.toFixed(3) : "", board.v != null ? board.v.toFixed(3) : "", board.strokes - run.strokes0]);
+  if (s.cond === "board") {
+    if (board.strokes - run.strokes0 >= s.count) completeStep(false);
+  } else {
+    if (finger && inCircle(finger, s)) { if (run.dwell0 == null) run.dwell0 = now; if (now - run.dwell0 >= 1.0) completeStep(false); }
+    else run.dwell0 = null;
+  }
+}
+
+// ---------- 映す画面を描く（プロジェクターと右の図で同じ絵） ----------
+function drawScene(g, W, Hh, isMap) {
+  const now = performance.now() / 1000;
+  g.fillStyle = "#000"; g.fillRect(0, 0, W, Hh);
+  const P = (s) => [s.u * W, s.v * Hh], R = (s) => s.r / 100 * W;
+  const fs = Math.max(12, W * 0.026);
+  g.textBaseline = "middle"; g.textAlign = "center";
+
+  if (mode === "calib") {
+    CAL_PTS.forEach(([u, v], i) => {
+      const x = u * W, y = v * Hh, L = W * 0.035, act = i === calClicks.length;
+      g.strokeStyle = act ? "#E88A0A" : (i < calClicks.length ? "#3AABA8" : "#fff"); g.lineWidth = Math.max(2, W * 0.004);
+      g.beginPath(); g.moveTo(x - L, y); g.lineTo(x + L, y); g.moveTo(x, y - L); g.lineTo(x, y + L); g.stroke();
+      g.fillStyle = g.strokeStyle; g.font = `bold ${fs}px Meiryo, sans-serif`;
+      g.fillText(String(i + 1), x + L * 0.9 * (u < 0.5 ? 1 : -1), y + L * 0.9 * (v < 0.5 ? 1 : -1));
+    });
+    g.strokeStyle = "#555"; g.lineWidth = 1; g.strokeRect(0.5, 0.5, W - 1, Hh - 1);
+    return;
+  }
+
+  // お手本の手の通り道
+  if (run && run.kind === "practice" && S.expert) {
+    const pts = S.expert.path.filter(p => p[1] === run.step);
+    if (pts.length > 1) {
+      g.strokeStyle = "rgba(58,171,168,0.85)"; g.lineWidth = Math.max(2, W * 0.003); g.setLineDash([W * 0.008, W * 0.008]);
+      g.beginPath(); pts.forEach((p, i) => { const x = p[2] * W, y = p[3] * Hh; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); g.setLineDash([]);
+    }
+  }
+
+  // 手順の丸
+  const showAll = mode === "edit" || (mode === "idle" && !(finished && now - finished.t < 6));
+  S.steps.forEach((s, i) => {
+    const cur = run && i === run.step;
+    if (!showAll && !cur) return;
+    const [x, y] = P(s), r = R(s);
+    if (cur) {
+      const pulse = 1 + 0.06 * Math.sin(now * 5);
+      g.strokeStyle = "#E88A0A"; g.lineWidth = Math.max(3, W * 0.006);
+      g.beginPath(); g.arc(x, y, r * pulse, 0, Math.PI * 2); g.stroke();
+      // 進み具合
+      let frac = 0;
+      if (s.cond === "board") frac = Math.min(1, (board.strokes - run.strokes0) / s.count);
+      else if (run.dwell0 != null) frac = Math.min(1, now - run.dwell0);
+      if (frac > 0) { g.strokeStyle = "#3AABA8"; g.lineWidth = Math.max(5, W * 0.01); g.beginPath(); g.arc(x, y, r * 1.15, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2); g.stroke(); }
+      if (s.cond === "board") { g.fillStyle = "#fff"; g.font = `bold ${fs * 1.6}px Meiryo, sans-serif`; g.fillText(`${board.strokes - run.strokes0} / ${s.count}`, x, y); }
+      // 文
+      g.font = `bold ${fs}px Meiryo, sans-serif`; g.fillStyle = "#fff";
+      const ty = y - r * 1.15 - fs * 1.1 > fs ? y - r * 1.15 - fs * 0.9 : y + r * 1.15 + fs * 0.9;
+      g.fillText(`${i + 1}．${s.text}`, clamp(x, W * 0.25, W * 0.75), ty);
+      if (S.expert && run.kind === "practice" && S.expert.steps[i]) {
+        g.font = `${fs * 0.7}px Meiryo, sans-serif`; g.fillStyle = "#3AABA8";
+        g.fillText(`お手本 ${S.expert.steps[i].sec.toFixed(1)}秒　いま ${(now - run.stepT0).toFixed(1)}秒`, clamp(x, W * 0.25, W * 0.75), ty + (ty < y ? -fs : fs) * 1.05);
+      }
+    } else {
+      const sel = mode === "edit" && i === selStep;
+      g.strokeStyle = sel ? "#E88A0A" : "#fff"; g.lineWidth = Math.max(2, W * 0.003);
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = g.strokeStyle; g.font = `bold ${fs}px Meiryo, sans-serif`; g.fillText(String(i + 1), x, y);
+    }
+  });
+
+  // 指先から次の丸への矢印（道案内）
+  if (run && finger) {
+    const s = S.steps[run.step], [tx, ty] = P(s), fx = finger.u * W, fy = finger.v * Hh, r = R(s);
+    const d = Math.hypot(tx - fx, ty - fy);
+    if (s.cond === "dwell" && d > r * 1.6) {
+      const ux = (tx - fx) / d, uy = (ty - fy) / d, ex = tx - ux * r * 1.25, ey = ty - uy * r * 1.25, sx = fx + ux * W * 0.03, sy = fy + uy * W * 0.03;
+      const hw = W * 0.018;
+      g.strokeStyle = g.fillStyle = "#E88A0A"; g.lineWidth = Math.max(3, W * 0.005);
+      g.beginPath(); g.moveTo(sx, sy); g.lineTo(ex - ux * hw, ey - uy * hw); g.stroke();
+      g.beginPath(); g.moveTo(ex, ey); g.lineTo(ex - ux * hw * 1.6 - uy * hw, ey - uy * hw * 1.6 + ux * hw); g.lineTo(ex - ux * hw * 1.6 + uy * hw, ey - uy * hw * 1.6 - ux * hw); g.closePath(); g.fill();
+    }
+  }
+
+  // 指先
+  if (finger && H) {
+    for (const p of finger.all || []) { g.fillStyle = "rgba(255,255,255,0.35)"; g.beginPath(); g.arc(p.u * W, p.v * Hh, Math.max(3, W * 0.006), 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = "#fff"; g.beginPath(); g.arc(finger.u * W, finger.v * Hh, Math.max(4, W * 0.008), 0, Math.PI * 2); g.fill();
+  }
+
+  // できた印
+  if (flash && now - flash.t < 0.7) {
+    const k = (now - flash.t) / 0.7;
+    g.strokeStyle = `rgba(58,171,168,${1 - k})`; g.lineWidth = Math.max(4, W * 0.01);
+    g.beginPath(); g.arc(flash.u * W, flash.v * Hh, flash.r / 100 * W * (1 + k * 0.8), 0, Math.PI * 2); g.stroke();
+  }
+  // 上の帯
+  if (run) {
+    g.font = `${fs * 0.75}px Meiryo, sans-serif`; g.fillStyle = "#aaa"; g.textAlign = "left";
+    g.fillText(`${run.kind === "expert" ? "お手本" : "練習"}　手順 ${run.step + 1} / ${S.steps.length}　${(now - run.t0).toFixed(1)} 秒`, W * 0.02, fs * 0.9);
+  }
+  if (!run && finished && now - finished.t < 6) {
+    g.textAlign = "center"; g.fillStyle = "#3AABA8"; g.font = `bold ${fs * 2}px Meiryo, sans-serif`;
+    g.fillText("できました", W / 2, Hh / 2 - fs * 1.2);
+    g.fillStyle = "#fff"; g.font = `${fs * 1.1}px Meiryo, sans-serif`;
+    let t = `${finished.total.toFixed(1)} 秒`;
+    if (finished.kind === "practice" && S.expert) t += `（お手本 ${S.expert.total.toFixed(1)} 秒）`;
+    g.fillText(t, W / 2, Hh / 2 + fs * 0.8);
+  }
+  if (isMap && !H && mode !== "calib") { g.textAlign = "center"; g.fillStyle = "#666"; g.font = `${fs * 0.8}px Meiryo, sans-serif`; g.fillText("台に映る絵（丸はドラッグで動かせます）", W / 2, Hh - fs); }
+}
+
+// カメラ画面
+const HAND_LINKS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+function drawCam() {
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  ctx.fillStyle = "#0E1113"; ctx.fillRect(0, 0, w, h);
+  if (video.readyState < 2) return;
+  const vw = video.videoWidth, vh = video.videoHeight, k = Math.min(w / vw, h / vh);
+  fit = { x: (w - vw * k) / 2, y: (h - vh * k) / 2, w: vw * k, h: vh * k };
+  ctx.drawImage(video, fit.x, fit.y, fit.w, fit.h);
+  const X = (x) => fit.x + x * fit.w, Y = (y) => fit.y + y * fit.h;
+  // 映す範囲の枠
+  if (H) {
+    const inv = invert3(H);
+    if (inv) {
+      ctx.strokeStyle = "#3AABA8"; ctx.lineWidth = 2 * dpr; ctx.beginPath();
+      [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([u, v], i) => { const p = applyH(inv, u, v); i ? ctx.lineTo(X(p.u), Y(p.v)) : ctx.moveTo(X(p.u), Y(p.v)); });
+      ctx.closePath(); ctx.stroke();
+      if (mode === "edit") S.steps.forEach((s, i) => {
+        const p = applyH(inv, s.u, s.v);
+        ctx.fillStyle = i === selStep ? "#E88A0A" : "#fff"; ctx.beginPath(); ctx.arc(X(p.u), Y(p.v), 6 * dpr, 0, Math.PI * 2); ctx.fill();
+        ctx.font = `bold ${13 * dpr}px Meiryo, sans-serif`; ctx.fillText(String(i + 1), X(p.u) + 9 * dpr, Y(p.v) - 9 * dpr);
+      });
+    }
+  }
+  // 手の骨格
+  for (const hd of hands) {
+    ctx.strokeStyle = "rgba(255,255,255,0.8)"; ctx.lineWidth = 2 * dpr; ctx.beginPath();
+    for (const [a, b] of HAND_LINKS) { ctx.moveTo(X(hd.lm[a].x), Y(hd.lm[a].y)); ctx.lineTo(X(hd.lm[b].x), Y(hd.lm[b].y)); }
+    ctx.stroke();
+    ctx.fillStyle = "#E88A0A"; ctx.beginPath(); ctx.arc(X(hd.tip.x), Y(hd.tip.y), 6 * dpr, 0, Math.PI * 2); ctx.fill();
+  }
+  // 合わせのクリック
+  ctx.fillStyle = "#E88A0A";
+  calClicks.forEach(([x, y], i) => { ctx.beginPath(); ctx.arc(X(x), Y(y), 6 * dpr, 0, Math.PI * 2); ctx.fill(); ctx.font = `bold ${14 * dpr}px Meiryo, sans-serif`; ctx.fillText(String(i + 1), X(x) + 9 * dpr, Y(y) - 9 * dpr); });
+}
+
+function loop() {
+  try { detect(); } catch (e) { console.error(e); }
+  pickFinger();
+  stepRun();
+  drawCam();
+  drawScene(mapCtx, mapCv.width, mapCv.height, true);
+  if (projWin && !projWin.closed && projCv) {
+    const w = Math.round(projWin.innerWidth * (projWin.devicePixelRatio || 1)), h = Math.round(projWin.innerHeight * (projWin.devicePixelRatio || 1));
+    if (projCv.width !== w || projCv.height !== h) { projCv.width = w; projCv.height = h; }
+    drawScene(projCv.getContext("2d"), w, h, false);
+  } else if (projWin && projWin.closed) { projWin = null; projCv = null; $("btnProj").textContent = "プロジェクター画面を開く"; }
+  $("acc").textContent = board.v != null ? board.v.toFixed(2) : "—";
+  $("strokeSt").textContent = board.v != null ? `数えた回数 ${board.strokes}` : "";
+  requestAnimationFrame(loop);
+}
+
+// ---------- 開始 ----------
+renderSteps(); renderResults(); refreshButtons();
+requestAnimationFrame(loop);
+(async () => {
+  try {
+    let saved = null; try { saved = localStorage.getItem(KEY + ".cam"); } catch (e) {}
+    msg.textContent = "カメラを許可してください";
+    try { await startCam(saved); } catch (e) { await startCam(null); }
+    await initModel();
+    msg.textContent = "";
+  } catch (e) { msg.textContent = "準備できませんでした：" + e.message; }
+})();
+</script>
+</body>
+</html>
